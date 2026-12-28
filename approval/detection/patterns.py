@@ -28,6 +28,7 @@ from approval.detection.fetch_exec import (
 )
 from approval.detection.grep_spans import _grep_safe_detection_variant, _quoted_grep_pattern_spans  # re-exported
 from approval.detection.hermes_store import _HERMES_HOME_BARE, _HERMES_STORE_FILE, _HERMES_STORE_PATH, _HERMES_STORE_ROOT
+from approval.detection.inert_text import mask_inert_text
 from approval.detection.home_fold import _rewrite_resolved_hermes_home, _rewrite_resolved_user_home
 from approval.detection.output_options import OUTPUT_OPTION_TOOLS, output_operands
 from approval.detection.shell_tokens import _shell_tokens_with_spans
@@ -1885,6 +1886,7 @@ def _iter_dangerous_descriptions(command: str, only: frozenset[str] | None = Non
     if _is_verification_artifact_cleanup(command):
         return
     if only is None:
+        command = mask_inert_text(command)  # `git commit -m "stop rm -rf"` names the command, nothing runs it
         # First, on the raw command: the osascript keys are manual-only, so they must lead the findings
         # (`do shell script "rm ..."` would otherwise surface as a guardian-reviewable rm rule).
         yield from sorted(classify_osascript(unicodedata.normalize("NFKC", command.replace("\x00", ""))))
