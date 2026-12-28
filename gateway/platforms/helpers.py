@@ -603,19 +603,18 @@ def _render_table_block(table_block: list[str]) -> str:
     headers = split_markdown_table_row(table_block[0]) if len(table_block) >= 3 else []
     if len(headers) < 2:
         return "\n".join(table_block)
-    has_row_label_col = len(split_markdown_table_row(table_block[2])) == len(headers) + 1
+    rows = [split_markdown_table_row(row) for row in table_block[2:]]
+    has_row_label_col = all(len(cells) == len(headers) + 1 for cells in rows)
+    # Cells past the last header keep their value without a label.
+    labels = [f"{header}: " for header in headers] + [""] * max(map(len, rows))
     rendered_groups: list[str] = []
-    for index, row in enumerate(table_block[2:], start=1):
-        cells = split_markdown_table_row(row)
-        if has_row_label_col:
-            heading = cells[0] if cells and cells[0] else f"Row {index}"
-            data_cells = cells[1:]
-        else:
-            heading = next((cell for cell in cells if cell), f"Row {index}")
-            data_cells = cells
-        data_cells = (data_cells + [""] * len(headers))[: len(headers)]
-        bullets = [f"• {header}: {value}" for header, value in zip(headers, data_cells)
-                   if has_row_label_col or value != heading]
+    for index, cells in enumerate(rows, start=1):
+        # The heading cell gets no bullet of its own, unless that would drop a link in its header.
+        at = 0 if has_row_label_col else next((i for i, cell in enumerate(cells) if cell), None)
+        heading = (cells[at] if at is not None else "") or f"Row {index}"
+        data_cells = cells[1:] if has_row_label_col else cells + [""] * (len(headers) - len(cells))
+        bullets = [f"• {label}{value}" for i, (label, value) in enumerate(zip(labels, data_cells))
+                   if has_row_label_col or i != at or "://" in label]
         rendered_groups.append("\n".join([f"**{heading}**", *bullets]))
     return "\n\n".join(rendered_groups)
 
